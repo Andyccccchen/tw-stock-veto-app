@@ -42,7 +42,7 @@ function form(err) {
   const c = conf() || {};
   document.getElementById("box").innerHTML = `
     <h1>台股排雷</h1>
-    <p>第一次使用：填入 GitHub 資訊。金鑰只存在這台電腦的瀏覽器裡。</p>
+    <p>第一次使用：填入 GitHub 資訊。金鑰只存在這台裝置的瀏覽器裡。</p>
     ${err ? `<p class="err">${err}</p>` : ""}
     <label>帳號</label><input id="o" value="${c.owner || "Andyccccchen"}">
     <label>Repo</label><input id="r" value="${c.repo || "tw-stock-veto"}">
