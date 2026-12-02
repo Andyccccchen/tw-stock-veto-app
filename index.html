@@ -48,12 +48,21 @@ function form(err) {
     <label>Repo</label><input id="r" value="${c.repo || "tw-stock-veto"}">
     <label>金鑰（Personal access token）</label><input id="t" type="password" value="${c.token || ""}" placeholder="github_pat_...">
     <button id="go">連線並開啟</button>`;
-  document.getElementById("go").onclick = () => {
-    const v = { owner: o.value.trim(), repo: r.value.trim(), token: t.value.trim() };
-    if (!v.owner || !v.repo || !v.token) return;
-    localStorage.setItem(GH_KEY, JSON.stringify(v));
+  const go = document.getElementById("go");
+  go.onclick = () => {
+    const v = { owner: o.value.trim(), repo: r.value.trim(), token: t.value.replace(/\s+/g, "") };
+    if (!v.owner || !v.repo) return form("帳號和 Repo 不能空白。");
+    if (!v.token) { t.focus(); return showErr("請先把金鑰貼到「金鑰」欄位（github_pat_ 開頭那一串）。"); }
+    if (!/^(github_pat_|ghp_)/.test(v.token)) return showErr("這看起來不是 GitHub 金鑰，應該是 github_pat_ 開頭。");
+    try { localStorage.setItem(GH_KEY, JSON.stringify(v)); } catch (e) { return showErr("瀏覽器不允許儲存資料（可能是無痕模式），請改用一般模式。"); }
+    go.textContent = "連線中…"; go.disabled = true;
     load();
   };
+  function showErr(msg) {
+    let el = document.getElementById("err");
+    if (!el) { el = document.createElement("p"); el.id = "err"; el.className = "err"; go.before(el); }
+    el.textContent = msg;
+  }
 }
 async function load() {
   const c = conf();
