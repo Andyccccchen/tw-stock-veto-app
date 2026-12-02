@@ -50,7 +50,7 @@ function form(err) {
     <button id="go">連線並開啟</button>`;
   const go = document.getElementById("go");
   go.onclick = () => {
-    const v = { owner: o.value.trim(), repo: r.value.trim(), token: t.value.replace(/\s+/g, "") };
+    const v = { owner: o.value.trim(), repo: r.value.trim(), token: t.value.replace(/[^A-Za-z0-9_]/g, "") };
     if (!v.owner || !v.repo) return form("帳號和 Repo 不能空白。");
     if (!v.token) { t.focus(); return showErr("請先把金鑰貼到「金鑰」欄位（github_pat_ 開頭那一串）。"); }
     if (!/^(github_pat_|ghp_)/.test(v.token)) return showErr("這看起來不是 GitHub 金鑰，應該是 github_pat_ 開頭。");
@@ -68,15 +68,19 @@ async function load() {
   const c = conf();
   if (!c || !c.token) return form();
   try {
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 20000);
+    const token = String(c.token).replace(/[^A-Za-z0-9_]/g, "");
     const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/contents/docs/index.html?t=${Date.now()}`, {
-      cache: "no-store", headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github.raw+json" } });
+      cache: "no-store", signal: ctrl.signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" } });
+    clearTimeout(timer);
     if (res.status === 401) return form("金鑰無效或已過期，請重新輸入。");
     if (res.status === 404) return form("找不到 repo 或 app 檔案，請確認帳號、repo 和金鑰權限。");
     if (!res.ok) throw new Error("GitHub " + res.status);
     const html = await res.text();
     document.open(); document.write(html); document.close();
   } catch (e) {
-    document.getElementById("msg").innerHTML = `<span class="err">載入失敗：${e.message}。請確認網路後重新整理。</span>`;
+    const why = e.name === "AbortError" ? "連線逾時（超過 20 秒沒有回應）" : `連線失敗（${e.name}: ${e.message}）`;
+    form(`${why}。請確認網路後再按一次；如果一直失敗，請截圖給 Claude。`);
   }
 }
 load();
