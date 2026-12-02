@@ -74,6 +74,7 @@ async function load() {
       cache: "no-store", signal: ctrl.signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" } });
     clearTimeout(timer);
     if (res.status === 401) return form("金鑰無效或已過期，請重新輸入。");
+    if (res.status === 403) return form("這把金鑰沒有讀取資料的權限（403）。請改用有「Contents：Read and write」權限的 app 金鑰，不是定時觸發用的那把。");
     if (res.status === 404) return form("找不到 repo 或 app 檔案，請確認帳號、repo 和金鑰權限。");
     if (!res.ok) throw new Error("GitHub " + res.status);
     const html = await res.text();
