@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="台股排雷">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>台股排雷</title>
+<style>
+  body { margin: 0; background: #0b0f17; color: #e8ebf2; font: 15px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+         display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+  .box { width: min(440px, 92vw); background: #141a26; border: 1px solid #253047; border-radius: 16px; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { color: #8b93a7; font-size: 13px; margin: 6px 0; }
+  label { display: block; font-size: 13px; color: #8b93a7; margin: 12px 0 4px; }
+  input { width: 100%; box-sizing: border-box; font: inherit; color: #e8ebf2; background: #1a2232; border: 1px solid #253047; border-radius: 10px; padding: 10px 12px; }
+  button { margin-top: 16px; width: 100%; font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 11px; background: #3b82f6; color: #fff; cursor: pointer; }
+  .err { color: #fecaca; }
+</style>
+</head>
+<body>
+<script>
+(() => { // 跟 app 用同一個外觀設定，避免載入時閃一下
+  let p = "auto"; try { p = localStorage.getItem("tw-stock-veto.theme") || "auto"; } catch (e) {}
+  const dark = p === "dark" || (p === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  if (!dark) document.write('<style>body{background:#f4f6fa;color:#141a26}.box{background:#fff;border-color:#dde3ec}input{background:#eef1f6;color:#141a26;border-color:#dde3ec}p,label{color:#5b6475}</style>');
+})();
+</script>
+<div class="box" id="box"><h1>台股排雷</h1><p id="msg">載入最新版 app…</p></div>
+<script>
+(() => {
+// 啟動器：每次打開都從你的私人 repo 載入最新版 app（docs/index.html），以後更新不用再換檔案
+const GH_KEY = "tw-stock-veto.github";
+const conf = () => { try { return JSON.parse(localStorage.getItem(GH_KEY) || "null"); } catch (e) { return null; } };
+function form(err) {
+  const c = conf() || {};
+  document.getElementById("box").innerHTML = `
+    <h1>台股排雷</h1>
+    <p>第一次使用：填入 GitHub 資訊。金鑰只存在這台電腦的瀏覽器裡。</p>
+    ${err ? `<p class="err">${err}</p>` : ""}
+    <label>帳號</label><input id="o" value="${c.owner || "Andyccccchen"}">
+    <label>Repo</label><input id="r" value="${c.repo || "tw-stock-veto"}">
+    <label>金鑰（Personal access token）</label><input id="t" type="password" value="${c.token || ""}" placeholder="github_pat_...">
+    <button id="go">連線並開啟</button>`;
+  document.getElementById("go").onclick = () => {
+    const v = { owner: o.value.trim(), repo: r.value.trim(), token: t.value.trim() };
+    if (!v.owner || !v.repo || !v.token) return;
+    localStorage.setItem(GH_KEY, JSON.stringify(v));
+    load();
+  };
+}
+async function load() {
+  const c = conf();
+  if (!c || !c.token) return form();
+  try {
+    const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/contents/docs/index.html?t=${Date.now()}`, {
+      cache: "no-store", headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github.raw+json" } });
+    if (res.status === 401) return form("金鑰無效或已過期，請重新輸入。");
+    if (res.status === 404) return form("找不到 repo 或 app 檔案，請確認帳號、repo 和金鑰權限。");
+    if (!res.ok) throw new Error("GitHub " + res.status);
+    const html = await res.text();
+    document.open(); document.write(html); document.close();
+  } catch (e) {
+    document.getElementById("msg").innerHTML = `<span class="err">載入失敗：${e.message}。請確認網路後重新整理。</span>`;
+  }
+}
+load();
+})();
+</script>
+</body>
+</html>
